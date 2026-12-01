@@ -1,0 +1,72 @@
+:root {
+  --bg: #0f1419;
+  --card: #1a2332;
+  --text: #e7ecf3;
+  --muted: #8b9bb4;
+  --accent: #3b82f6;
+  --online: #22c55e;
+  --offline: #ef4444;
+  --danger: #dc2626;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.25rem;
+  background: #0b1016;
+  border-bottom: 1px solid #243044;
+}
+.brand { font-weight: 700; letter-spacing: 0.02em; }
+.topbar a { color: var(--accent); text-decoration: none; margin-left: 1rem; }
+.container { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+.login-card {
+  max-width: 360px;
+  margin: 4rem auto;
+  background: var(--card);
+  padding: 2rem;
+  border-radius: 12px;
+}
+.login-card label { display: block; margin-bottom: 1rem; }
+.login-card input {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  margin-top: 0.35rem;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  background: #0f172a;
+  color: var(--text);
+}
+.login-card button, .device-card button {
+  background: var(--accent);
+  color: white;
+  border: none;
+  padding: 0.6rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.error { color: #f87171; }
+.device-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+}
+.device-card {
+  background: var(--card);
+  padding: 1.25rem;
+  border-radius: 10px;
+  border-left: 4px solid var(--offline);
+}
+.device-card.online { border-left-color: var(--online); }
+.device-card h2 { margin: 0 0 0.5rem; font-size: 1.1rem; }
+.device-card .status { color: var(--muted); font-size: 0.9rem; }
+.device-card .danger { background: var(--danger); margin-top: 0.75rem; }
+.empty { color: var(--muted); }

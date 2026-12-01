@@ -1,0 +1,38 @@
+# Android / Gradle
+*.iml
+.gradle/
+build/
+.idea/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+android/app/schemas/*.tmp
+
+# Python / Flask
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+instance/
+*.sqlite
+*.sqlite3
+*.db
+.pytest_cache/
+
+# Secrets / environment
+.env
+.env.*
+!.env.example
+!android/local.properties.example
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
