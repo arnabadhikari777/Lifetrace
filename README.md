@@ -14,19 +14,24 @@ Personal Android GPS tracking and travel-intelligence system.
 ## Quick start
 
 ### Backend
-```bash
+```powershell
 cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env   # fill secrets
-flask --app wsgi db init && flask --app wsgi db migrate -m "init" && flask --app wsgi db upgrade
-# or simply rely on create_all for SQLite
-python -c "from app import create_app; create_app().run(debug=True)"
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }  # then edit values
+flask --app wsgi db upgrade
+flask --app wsgi run --debug
 ```
 
+The checked-in Alembic migration is already present, so a fresh database needs
+`db upgrade`, not `db init` or `db migrate`. Run `db migrate` only after changing
+models. For local HTTP development, keep `SESSION_COOKIE_SECURE=false`; enable it
+when serving the dashboard over HTTPS.
+
 ### Android
-1. Open `android/` in Android Studio.
-2. Copy `local.properties.example` → `local.properties` and set `MAPS_API_KEY` and `BACKEND_BASE_URL`.
+1. Open `android/` in Android Studio and let it configure the Android SDK path in `local.properties`.
+2. Set `MAPS_API_KEY` and `BACKEND_BASE_URL` in `android/local.properties`. For an Android emulator connecting to the backend on your development computer, use `http://10.0.2.2:5000/`; a physical device needs the computer's reachable LAN address, or use your deployed HTTPS URL.
 3. Build / run on device (location permissions required).
 
 ### External values you must supply
