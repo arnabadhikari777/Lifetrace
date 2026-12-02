@@ -33,10 +33,13 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      # Installs the Android SDK (platforms/build-tools are then fetched by AGP using the
-      # licences accepted by this action).
+      # Install Android SDK packages explicitly. Do not request the obsolete "tools" package
+      # (Google removed it; requesting it causes "Failed to find package 'tools'").
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
 
       # Uses the cache/wrapper support only; the Gradle VERSION comes from gradle-wrapper.properties.
       - name: Set up Gradle
