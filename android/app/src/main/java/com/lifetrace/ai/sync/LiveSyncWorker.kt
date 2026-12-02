@@ -4,42 +4,31 @@ import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.lifetrace.ai.data.local.dao.GpsRecordDao
-import com.lifetrace.ai.data.remote.api.LifeTraceApiService
-import com.lifetrace.ai.data.remote.dto.LiveLocationRequest
+import com.lifetrace.ai.data.repository.SyncRepository
+import com.lifetrace.ai.location.status.TrackingStatusStore
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import java.time.Instant
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 
+/**
+ * Deferred catch-up for the "last known location": enqueued (network-constrained) when a live
+ * push could not be completed. The regular ~90 s live updates come from the foreground service.
+ */
 @HiltWorker
 class LiveSyncWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
-    private val gpsRecordDao: GpsRecordDao,
-    private val api: LifeTraceApiService
+    private val syncRepository: SyncRepository,
+    private val statusStore: TrackingStatusStore
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result {
-        return try {
-            val latest = gpsRecordDao.getLatest() ?: return Result.success()
-            val fmt = DateTimeFormatter.ISO_INSTANT
-            api.postLiveLocation(
-                LiveLocationRequest(
-                    latitude = latest.latitude,
-                    longitude = latest.longitude,
-                    accuracy = latest.accuracy,
-                    speed = latest.speed,
-                    altitude = latest.altitude,
-                    battery_percent = latest.batteryPercent,
-                    gps_timestamp = fmt.format(Instant.ofEpochMilli(latest.gpsTimestamp).atOffset(ZoneOffset.UTC)),
-                    record_id = latest.recordId
-                )
-            )
-            Result.success()
-        } catch (e: Exception) {
-            Result.retry()
-        }
+    override suspend fun doWork(): Result = try {
+        val status = statusStore.state.value.status.name
+        syncRepository.pushLiveLocation(status)
+        syncRepository.syncAllPending(maxBatches = 2, trackingStatus = status)
+        Result.success()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        if (runAttemptCount >= 5) Result.success() else Result.retry()
     }
 }

@@ -68,6 +68,7 @@ def pair_device(pairing_code: str, device_id: str, device_name: str | None = Non
 
 
 def revoke_device_tokens(device: Device) -> None:
+    """Revoke every token and mark the device revoked (it can only come back via a new pairing code)."""
     DeviceToken.query.filter_by(device_id=device.id, is_revoked=False).update(
         {"is_revoked": True, "revoked_at": utc_now()}
     )
@@ -76,6 +77,11 @@ def revoke_device_tokens(device: Device) -> None:
     db.session.commit()
 
 
-def heartbeat(device: Device) -> None:
-    device.last_contact_at = utc_now()
+def heartbeat(device: Device, tracking_status=None, pending_records=None) -> None:
+    from app.services.live_location_service import apply_status_report
+
+    now = utc_now()
+    device.last_contact_at = now
+    device.last_sync_at = now
+    apply_status_report(device, tracking_status, pending_records)
     db.session.commit()

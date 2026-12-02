@@ -2,4 +2,3 @@
 sdk.dir=/path/to/Android/sdk
 MAPS_API_KEY=
 BACKEND_BASE_URL=https://your-username.pythonanywhere.com/
-BACKEND_BASE_URL=http://10.0.2.2:5000/

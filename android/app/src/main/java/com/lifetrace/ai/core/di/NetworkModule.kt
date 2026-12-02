@@ -1,6 +1,7 @@
 package com.lifetrace.ai.core.di
 
 import com.lifetrace.ai.BuildConfig
+import com.lifetrace.ai.core.util.BackendUrl
 import com.lifetrace.ai.data.remote.api.LifeTraceApiService
 import com.lifetrace.ai.security.DeviceCredentialStore
 import dagger.Module
@@ -45,7 +46,7 @@ object NetworkModule {
     @Singleton
     fun provideRetrofit(client: OkHttpClient): Retrofit =
         Retrofit.Builder()
-            .baseUrl(BuildConfig.BACKEND_BASE_URL)
+            .baseUrl(BackendUrl.normalize(BuildConfig.BACKEND_BASE_URL))
             .client(client)
             .addConverterFactory(GsonConverterFactory.create())
             .build()

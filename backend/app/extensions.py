@@ -1,4 +1,4 @@
-"""Flask extensions – shared instances initialized in the application factory."""
+"""Flask extensions – shared instances initialised in the application factory."""
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from flask_limiter import Limiter
@@ -6,8 +6,5 @@ from flask_limiter.util import get_remote_address
 
 db = SQLAlchemy()
 migrate = Migrate()
-limiter = Limiter(
-    key_func=get_remote_address,
-    default_limits=["200 per hour", "50 per minute"],
-    storage_uri="memory://",
-)
+# Storage URI and default limits come from app.config (RATELIMIT_STORAGE_URI / RATELIMIT_DEFAULT).
+limiter = Limiter(key_func=get_remote_address)

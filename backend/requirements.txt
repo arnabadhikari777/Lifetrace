@@ -7,3 +7,4 @@ python-dotenv>=1.0,<2
 PyMySQL>=1.1,<2
 argon2-cffi>=23.1,<24
 requests>=2.32,<3
+tzdata>=2024.1

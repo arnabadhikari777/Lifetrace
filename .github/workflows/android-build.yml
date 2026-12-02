@@ -2,6 +2,10 @@ name: Android Build
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android-build.yml"
   push:
     branches: [main]
     paths:
@@ -11,10 +15,12 @@ on:
 jobs:
   build-debug-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: android
     env:
+      # Optional secrets. The debug APK builds without them (maps/backend just stay unconfigured).
       MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
       BACKEND_BASE_URL: ${{ secrets.BACKEND_BASE_URL }}
     steps:
@@ -27,19 +33,67 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Installs the Android SDK (platforms/build-tools are then fetched by AGP using the
+      # licences accepted by this action).
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      # Uses the cache/wrapper support only; the Gradle VERSION comes from gradle-wrapper.properties.
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
+
+      - name: Make wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: JVM unit tests (detection, tracking engine, sync rules)
+        run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Build debug APK
-        run: gradle assembleDebug --stacktrace
+        run: ./gradlew assembleDebug --stacktrace
 
-      - name: Upload APK artifact
+      - name: Upload unit-test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-unit-test-reports
+          path: android/app/build/reports/tests/
+          if-no-files-found: ignore
+
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: lifetrace-ai-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-  # Future: release job using signing secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD).
+      - name: Upload Room schema (commit app/schemas/ after the first successful build)
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-schemas
+          path: android/app/schemas/
+          if-no-files-found: ignore
+
+  backend-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Run backend tests
+        run: python -m pytest -q
+
+  # Release signing is intentionally not part of this workflow. If you add it later, read
+  # KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD from GitHub Secrets only,
+  # in a separate job, so the debug APK never depends on them.

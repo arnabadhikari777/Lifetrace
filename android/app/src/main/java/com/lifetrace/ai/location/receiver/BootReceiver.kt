@@ -3,51 +3,70 @@ package com.lifetrace.ai.location.receiver
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
-import android.os.Build
 import android.util.Log
 import com.lifetrace.ai.core.constants.AppConstants
+import com.lifetrace.ai.location.permission.LocationPermissionManager
 import com.lifetrace.ai.location.service.LocationTrackingService
+import com.lifetrace.ai.location.status.TrackingPrefs
+import com.lifetrace.ai.location.status.TrackingStatus
 import com.lifetrace.ai.sync.SyncScheduler
 
 /**
- * After reboot, re-schedule historical sync and, where permitted,
- * attempt to restore tracking.
+ * Best legitimate recovery after reboot / app update. Never bypasses Android restrictions and
+ * never promises that tracking resumed:
  *
- * Android 12+ (API 31+) and especially 14+ restrict starting certain
- * foreground services from BOOT_COMPLETED. We therefore:
- * - Always re-enqueue the historical WorkManager job.
- * - Only start the location FGS when the platform still allows it
- *   (pre-S or when the app is in an eligible state).
- * - Never claim that tracking is guaranteed after every reboot.
+ *  - History upload (WorkManager) is always re-scheduled.
+ *  - If the user had tracking enabled, we TRY to restart the foreground service. BOOT_COMPLETED and
+ *    MY_PACKAGE_REPLACED are exempt from Android 12's background-start ban, but location access
+ *    from the background still needs "Allow all the time", and OEM battery managers or Android 15+
+ *    can still refuse.
+ *  - If we cannot (missing permission, exception), we persist NEEDS_MANUAL_RESUME (shown on the
+ *    home screen) and post a "tap to resume" notification.
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action != Intent.ACTION_BOOT_COMPLETED) return
+        val action = intent?.action
+        if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) return
 
-        val prefs: SharedPreferences =
-            context.getSharedPreferences(AppConstants.PREFS_NAME, Context.MODE_PRIVATE)
-
-        // Always restore periodic historical sync
+        val prefs = context.getSharedPreferences(AppConstants.PREFS_NAME, Context.MODE_PRIVATE)
         SyncScheduler.scheduleHistoricalSync(context)
+        SyncScheduler.enqueueHistoricalNow(context)
 
-        if (!prefs.getBoolean(AppConstants.KEY_TRACKING_ENABLED, false)) return
+        if (!TrackingPrefs.isEnabled(prefs)) return
 
-        // On API 31+ starting a location FGS from a background receiver is restricted.
-        // We still attempt on older devices; on newer devices the user must open the app.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            try {
-                LocationTrackingService.start(context)
-            } catch (e: Exception) {
-                Log.w(TAG, "Could not restart tracking after boot: ${e.message}")
-            }
-        } else {
-            Log.i(TAG, "Tracking was enabled before reboot; open the app to resume location tracking.")
-            // Optionally post a high-priority notification asking the user to open the app.
+        val perms = LocationPermissionManager(context)
+        if (!perms.hasFineLocation() || !perms.hasBackgroundLocation()) {
+            TrackingPrefs.writeStatus(
+                prefs, TrackingStatus.NEEDS_MANUAL_RESUME,
+                "Phone restarted. Background location permission is missing - open the app to resume."
+            )
+            LocationTrackingService.postAttention(
+                context, "Tracking is paused",
+                "The phone restarted and Android needs your permission to track in the background. Tap to resume."
+            )
+            return
         }
+
+        val started = try {
+            LocationTrackingService.start(context, resume = true)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not restart tracking: ${e.javaClass.simpleName}")
+            false
+        }
+        if (!started) {
+            TrackingPrefs.writeStatus(
+                prefs, TrackingStatus.NEEDS_MANUAL_RESUME,
+                "Phone restarted and Android did not allow tracking to restart automatically."
+            )
+            LocationTrackingService.postAttention(
+                context, "Tracking is paused",
+                "Android did not allow tracking to restart after the phone restarted. Tap to resume."
+            )
+        }
+        // If it did start, the service itself reports ACTIVE once the first fix arrives.
     }
 
-    companion object {
-        private const val TAG = "BootReceiver"
+    private companion object {
+        const val TAG = "BootReceiver"
     }
 }

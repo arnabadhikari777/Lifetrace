@@ -4,81 +4,40 @@ import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.lifetrace.ai.data.local.dao.GpsRecordDao
-import com.lifetrace.ai.data.remote.api.LifeTraceApiService
-import com.lifetrace.ai.data.remote.dto.GpsBatchRequest
-import com.lifetrace.ai.data.remote.dto.GpsRecordDto
+import com.lifetrace.ai.data.repository.SyncRepository
+import com.lifetrace.ai.location.status.TrackingStatusStore
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import java.time.Instant
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 
 /**
- * Uploads pending GPS records in batches.
- * Only marks records as synced when the server confirms insertion or reports them as already present.
- * Failed / rejected records remain pending for retry.
+ * Uploads places, GPS, visits and sessions in batches until nothing is pending (bounded per run).
+ * All "what counts as synced" logic lives in SyncRepository / SyncAck.
  */
 @HiltWorker
 class HistoricalSyncWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
-    private val gpsRecordDao: GpsRecordDao,
-    private val api: LifeTraceApiService
+    private val syncRepository: SyncRepository,
+    private val statusStore: TrackingStatusStore
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        return try {
-            val pending = gpsRecordDao.getUnsynced(200)
-            if (pending.isEmpty()) return Result.success()
-
-            val fmt = DateTimeFormatter.ISO_INSTANT
-            val dtos = pending.map {
-                GpsRecordDto(
-                    record_id = it.recordId,
-                    latitude = it.latitude,
-                    longitude = it.longitude,
-                    accuracy = it.accuracy,
-                    speed = it.speed,
-                    altitude = it.altitude,
-                    bearing = it.bearing,
-                    battery_percent = it.batteryPercent,
-                    provider = it.provider,
-                    gps_timestamp = fmt.format(
-                        Instant.ofEpochMilli(it.gpsTimestamp).atOffset(ZoneOffset.UTC)
-                    )
-                )
-            }
-
-            val response = api.syncGps(GpsBatchRequest(dtos))
-
-            // Backend returns inserted + skipped (duplicates). Both are safe to mark synced.
-            // Errors list contains rejected record_ids — leave those pending.
-            val errorIds = response.errors
-                .mapNotNull { err ->
-                    when (err) {
-                        is Map<*, *> -> err["record_id"] as? String
-                        else -> null
-                    }
-                }
-                .toSet()
-
-            val confirmedIds = pending
-                .map { it.recordId }
-                .filter { it !in errorIds }
-
-            if (confirmedIds.isNotEmpty()) {
-                gpsRecordDao.markSynced(confirmedIds)
-            }
-
-            // If everything failed, retry later
-            if (confirmedIds.isEmpty() && pending.isNotEmpty()) {
-                Result.retry()
-            } else {
+        val report = syncRepository.syncAllPending(trackingStatus = statusStore.state.value.status.name)
+        return when {
+            // Not paired yet: nothing useful to retry; data stays safely in Room.
+            report.notPaired -> Result.success()
+            report.error != null ->
+                if (report.authError || runAttemptCount >= MAX_ATTEMPTS) Result.success() else Result.retry()
+            report.remaining > 0 && report.uploaded > 0 -> {
+                // More than one run's worth of history: chain another run.
+                SyncScheduler.enqueueHistoricalNow(applicationContext)
                 Result.success()
             }
-        } catch (e: Exception) {
-            Result.retry()
+            else -> Result.success()
         }
+    }
+
+    private companion object {
+        const val MAX_ATTEMPTS = 8
     }
 }

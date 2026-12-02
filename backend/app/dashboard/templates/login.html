@@ -2,16 +2,18 @@
 {% block title %}Login – LifeTrace AI{% endblock %}
 {% block content %}
 <div class="login-card">
-  <h1>{% if setup_mode %}Initial Admin Setup{% else %}Dashboard Login{% endif %}</h1>
+  <h1>Dashboard login</h1>
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
   <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Username
       <input type="text" name="username" required autocomplete="username" value="admin">
     </label>
     <label>Password
       <input type="password" name="password" required autocomplete="current-password">
     </label>
-    <button type="submit">{% if setup_mode %}Create Account{% else %}Sign in{% endif %}</button>
+    <button type="submit">Sign in</button>
   </form>
+  <p class="muted small">Private dashboard. There is no registration; the owner account is created on the server with <code>flask create-admin</code>.</p>
 </div>
 {% endblock %}

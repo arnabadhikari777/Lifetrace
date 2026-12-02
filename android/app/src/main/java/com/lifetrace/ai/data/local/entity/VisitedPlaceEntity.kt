@@ -1,12 +1,16 @@
 package com.lifetrace.ai.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "visited_places",
-    indices = [Index(value = ["placeId"], unique = true)]
+    indices = [
+        Index(value = ["placeId"], unique = true),
+        Index(value = ["synced"])
+    ]
 )
 data class VisitedPlaceEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -21,5 +25,8 @@ data class VisitedPlaceEntity(
     val lastVisitAt: Long? = null,
     val isUserNamed: Boolean = false,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    // ---- added in DB v2 ----
+    @ColumnInfo(defaultValue = "0") val synced: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val syncFailCount: Int = 0
 )

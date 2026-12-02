@@ -17,6 +17,12 @@ class Device(db.Model):
     )
     last_contact_at = db.Column(db.DateTime(timezone=True), nullable=True)
     status = db.Column(db.String(32), nullable=False, default="active")  # active | revoked | disabled
+    # Reported BY THE PHONE (never inferred by the server):
+    tracking_status = db.Column(db.String(32), nullable=True)
+    tracking_status_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    pending_records = db.Column(db.Integer, nullable=True)
+    # Last time the server ACCEPTED synced data (history upload or live push) from the phone.
+    last_sync_at = db.Column(db.DateTime(timezone=True), nullable=True)
     created_at = db.Column(
         db.DateTime(timezone=True),
         nullable=False,

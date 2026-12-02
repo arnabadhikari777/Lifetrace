@@ -1,5 +1,8 @@
 package com.lifetrace.ai.data.remote.dto
 
+// NOTE: all response fields are nullable on purpose. Gson ignores Kotlin default values, so a
+// field the server did not send would otherwise become null in a non-null type.
+
 data class GpsRecordDto(
     val record_id: String,
     val latitude: Double,
@@ -14,11 +17,24 @@ data class GpsRecordDto(
 )
 
 data class GpsBatchRequest(val records: List<GpsRecordDto>)
+
+data class SyncErrorDto(val id: String? = null, val error: String? = null)
+
+/** Server confirmation. ONLY ids in [accepted_ids] may be marked synced locally. */
 data class GpsBatchResponse(
-    val inserted: Int = 0,
-    val skipped: Int = 0,
-    val errors: List<Any> = emptyList(),
-    val total_received: Int = 0
+    val inserted: Int? = null,
+    val skipped: Int? = null,
+    val accepted_ids: List<String>? = null,
+    val errors: List<SyncErrorDto>? = null,
+    val total_received: Int? = null
+)
+
+data class SyncBatchResponse(
+    val inserted: Int? = null,
+    val updated: Int? = null,
+    val skipped: Int? = null,
+    val accepted_ids: List<String>? = null,
+    val errors: List<SyncErrorDto>? = null
 )
 
 data class LiveLocationRequest(
@@ -29,7 +45,15 @@ data class LiveLocationRequest(
     val altitude: Double? = null,
     val battery_percent: Int? = null,
     val gps_timestamp: String,
-    val record_id: String? = null
+    val record_id: String? = null,
+    val tracking_status: String? = null,
+    val pending_records: Long? = null
+)
+
+data class HeartbeatRequest(
+    val tracking_status: String? = null,
+    val pending_records: Long? = null,
+    val battery_percent: Int? = null
 )
 
 data class DevicePairRequest(
@@ -87,3 +111,19 @@ data class PlaceDto(
 )
 
 data class PlaceBatchRequest(val places: List<PlaceDto>)
+
+data class VisitDto(
+    val visit_id: String,
+    val place_id: String,
+    val latitude: Double,
+    val longitude: Double,
+    val arrival_time: String,
+    val last_seen_time: String,
+    val departure_time: String? = null,
+    val duration_seconds: Long = 0,
+    val mean_accuracy: Float? = null,
+    val point_count: Int = 0,
+    val is_complete: Boolean = false
+)
+
+data class VisitBatchRequest(val visits: List<VisitDto>)

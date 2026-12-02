@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{% block title %}LifeTrace AI Dashboard{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
   {% block head %}{% endblock %}
@@ -13,7 +14,10 @@
     <nav>
       {% if session.get('dashboard_user_id') %}
       <span class="user">{{ session.get('dashboard_username') }}</span>
-      <a href="{{ url_for('dashboard_auth.logout') }}">Logout</a>
+      <form method="post" action="{{ url_for('dashboard_auth.logout') }}" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="link">Logout</button>
+      </form>
       {% endif %}
     </nav>
   </header>

@@ -1,43 +1,50 @@
 {% extends "base.html" %}
-{% block title %}Dashboard – LifeTrace AI{% endblock %}
-{% block head %}
-{% if maps_api_key %}
-<script src="https://maps.googleapis.com/maps/api/js?key={{ maps_api_key }}"></script>
-{% endif %}
-{% endblock %}
+{% block title %}LifeTrace AI – Dashboard{% endblock %}
 {% block content %}
-<h1>Device Status</h1>
-{% if not devices %}
-<p class="empty">No devices registered yet.</p>
-{% else %}
-<div class="device-grid">
-  {% for d in devices %}
-  <div class="device-card {% if d.is_online %}online{% else %}offline{% endif %}">
-    <h2>{{ d.device_name or d.device_id }}</h2>
-    <p class="status">{{ "Online" if d.is_online else "Offline" }} · {{ d.status }}</p>
-    <p>Last contact: {{ d.last_contact_at or "never" }}</p>
-    {% if d.live_location %}
-    <p>Location: {{ "%.5f"|format(d.live_location.latitude) }}, {{ "%.5f"|format(d.live_location.longitude) }}</p>
-    <p>GPS time: {{ d.live_location.gps_timestamp }}</p>
-    <p>Received: {{ d.live_location.server_received_at }}</p>
-    <p>Battery: {{ d.live_location.battery_percent if d.live_location.battery_percent is not none else "—" }}%</p>
-    <p>Accuracy: {{ d.live_location.accuracy if d.live_location.accuracy is not none else "—" }} m</p>
-    {% else %}
-    <p>No location data yet.</p>
-    {% endif %}
-    <form method="post" action="/api/v1/dashboard/devices/{{ d.device_id }}/revoke" onsubmit="return confirm('Revoke this device token?');">
-      <button type="submit" class="danger">Revoke Token</button>
-    </form>
-  </div>
-  {% endfor %}
+<div id="app" data-maps-key="{{ maps_api_key }}" data-default-tz="{{ default_timezone }}">
+
+  <section>
+    <h2>Devices</h2>
+    <div id="devices" class="grid"><p class="muted">Loading…</p></div>
+    <div class="row">
+      <button id="btn-pair" type="button">Generate pairing code</button>
+      <button id="btn-refresh" type="button" class="secondary">Refresh status</button>
+      <span id="pair-result" class="muted"></span>
+    </div>
+    <p class="muted small">
+      "Online / stale / offline" is based on when the server last <em>heard from the phone</em>.
+      A location marked <strong>Last known synchronized location</strong> is the last position the phone managed to upload; it is not the phone's position right now.
+      This website can only show data the phone synchronized before it went offline.
+    </p>
+  </section>
+
+  <section>
+    <h2>History</h2>
+    <div class="row">
+      <label>Phone <select id="device-select"></select></label>
+      <button id="day-prev" type="button" class="secondary" aria-label="Previous day">◀</button>
+      <label>Date <input type="date" id="day-input"></label>
+      <button id="day-next" type="button" class="secondary" aria-label="Next day">▶</button>
+      <button id="day-today" type="button" class="secondary">Today</button>
+      <label>Time zone <input type="text" id="tz-input" size="18"></label>
+    </div>
+    <p id="day-summary" class="muted"></p>
+    <div id="map-wrap">
+      <div id="map" role="img" aria-label="Map of the selected day's route"></div>
+      <p id="map-fallback" class="muted" hidden></p>
+    </div>
+    <h3>Timeline</h3>
+    <div id="timeline" class="table-wrap"></div>
+    <h3>Visited places</h3>
+    <div id="visits" class="table-wrap"></div>
+    <h3>Travel sessions</h3>
+    <div id="sessions" class="table-wrap"></div>
+    <p id="points-note" class="muted small"></p>
+    <div class="row"><button id="points-more" type="button" class="secondary" hidden>Load raw GPS points</button></div>
+    <div id="points" class="table-wrap"></div>
+  </section>
 </div>
-<div id="map" style="height:420px;margin-top:1.5rem;border-radius:8px;"></div>
-{% endif %}
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
-<script>
-  window.LIFETRACE_DEVICES = {{ devices | tojson }};
-  if (typeof initMap === 'function') initMap();
-</script>
 {% endblock %}

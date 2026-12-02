@@ -12,8 +12,11 @@ from app.utils.time_utils import parse_iso_datetime, to_iso
 def history_gps():
     start = parse_iso_datetime(request.args.get("start"))
     end = parse_iso_datetime(request.args.get("end"))
-    limit = min(int(request.args.get("limit", 500)), 2000)
-    offset = max(int(request.args.get("offset", 0)), 0)
+    try:
+        limit = max(1, min(int(request.args.get("limit", 500)), 2000))
+        offset = max(int(request.args.get("offset", 0)), 0)
+    except ValueError:
+        return jsonify({"error": "invalid_pagination"}), 400
     records = get_gps_records(g.device, start=start, end=end, limit=limit, offset=offset)
     return jsonify({
         "count": len(records),

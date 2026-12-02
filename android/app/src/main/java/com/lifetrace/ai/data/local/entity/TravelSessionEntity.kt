@@ -1,5 +1,6 @@
 package com.lifetrace.ai.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -8,7 +9,8 @@ import androidx.room.PrimaryKey
     tableName = "travel_sessions",
     indices = [
         Index(value = ["sessionId"], unique = true),
-        Index(value = ["startTime"])
+        Index(value = ["startTime"]),
+        Index(value = ["synced"])
     ]
 )
 data class TravelSessionEntity(
@@ -26,5 +28,8 @@ data class TravelSessionEntity(
     val pointCount: Int = 0,
     val isComplete: Boolean = false,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    // ---- added in DB v2 ----
+    @ColumnInfo(defaultValue = "0") val synced: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val syncFailCount: Int = 0
 )

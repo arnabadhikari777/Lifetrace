@@ -2,14 +2,11 @@ package com.lifetrace.ai.core.util
 
 import java.time.Instant
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 object TimeUtils {
-    private val isoFmt = DateTimeFormatter.ISO_INSTANT
-
-    fun epochMillisToIso(ms: Long): String =
-        isoFmt.format(Instant.ofEpochMilli(ms).atOffset(ZoneOffset.UTC))
+    /** Always UTC, always millisecond precision ("2026-12-02T10:15:30.123Z"). */
+    fun epochMillisToIso(ms: Long): String = Instant.ofEpochMilli(ms).toString()
 
     fun isoToEpochMillis(iso: String): Long? = try {
         Instant.parse(iso).toEpochMilli()

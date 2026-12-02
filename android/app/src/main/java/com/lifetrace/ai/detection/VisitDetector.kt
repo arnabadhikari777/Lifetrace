@@ -1,40 +1,38 @@
 package com.lifetrace.ai.detection
 
-import com.lifetrace.ai.core.constants.AppConstants
-import com.lifetrace.ai.data.local.entity.GpsRecordEntity
-import java.util.UUID
+import com.lifetrace.ai.domain.model.GpsPoint
+import com.lifetrace.ai.tracking.EventKind
+import com.lifetrace.ai.tracking.TrackingEngine
+import com.lifetrace.ai.tracking.VisitSnapshot
 
 data class DetectedVisit(
-    val visitId: String = UUID.randomUUID().toString(),
+    val visitId: String,
     val latitude: Double,
     val longitude: Double,
     val arrivalTime: Long,
-    val departureTime: Long? = null,
-    val durationMs: Long? = null,
-    val confidence: Float = 0.8f
+    val departureTime: Long?,
+    val durationMs: Long?
 )
 
+/**
+ * Batch helper: replays chronological fixes through the same engine used live, so
+ * back-fill / analysis and live tracking can never disagree.
+ */
 object VisitDetector {
-    /**
-     * Detects a visit when the device stays within radius for STATIONARY_DURATION_MS.
-     * Returns null if no meaningful visit is found in the window.
-     */
-    fun detect(records: List<GpsRecordEntity>): DetectedVisit? {
-        if (records.size < 5) return null
-        if (!StationaryDetector.isStationary(records)) return null
-        val windowStart = records.last().gpsTimestamp - AppConstants.STATIONARY_DURATION_MS
-        val window = records.filter { it.gpsTimestamp >= windowStart }
-        if (window.isEmpty()) return null
-        val lat = window.map { it.latitude }.average()
-        val lon = window.map { it.longitude }.average()
-        val arrival = window.first().gpsTimestamp
-        val departure = window.last().gpsTimestamp
-        return DetectedVisit(
-            latitude = lat,
-            longitude = lon,
-            arrivalTime = arrival,
-            departureTime = departure,
-            durationMs = departure - arrival
-        )
+    fun detectAll(points: List<GpsPoint>, idSeed: String = "batch"): List<DetectedVisit> {
+        val engine = TrackingEngine(idSeed)
+        val latest = LinkedHashMap<String, VisitSnapshot>()
+        for (p in points) {
+            engine.onFix(p).visitEvents.forEach { latest[it.visit.visitId] = it.visit }
+        }
+        return latest.values.map {
+            val dep = it.departureMs
+            DetectedVisit(
+                it.visitId, it.latitude, it.longitude, it.arrivalMs, dep,
+                (dep ?: it.lastSeenMs) - it.arrivalMs
+            )
+        }
     }
+
+    fun detect(points: List<GpsPoint>): DetectedVisit? = detectAll(points).lastOrNull()
 }

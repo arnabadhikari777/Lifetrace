@@ -1,34 +1,23 @@
-"""Dashboard main views."""
-from flask import render_template, current_app
+"""Dashboard pages (owner login required)."""
+from flask import current_app, redirect, render_template, url_for
 
 from app.dashboard import dashboard_bp
 from app.security.dashboard_auth import login_required
-from app.models.device import Device
-from app.services.history_service import device_status_summary
 
 
 @dashboard_bp.route("/")
 @login_required
 def index():
-    devices = Device.query.order_by(Device.last_contact_at.desc().nullslast()).all()
-    summaries = [device_status_summary(d) for d in devices]
-    maps_key = current_app.config.get("GOOGLE_MAPS_API_KEY", "")
+    # All data is loaded by dashboard.js from the session-protected /dashboard/api endpoints,
+    # so nothing private is ever embedded in the HTML itself.
     return render_template(
         "dashboard.html",
-        devices=summaries,
-        maps_api_key=maps_key,
+        maps_api_key=current_app.config.get("GOOGLE_MAPS_API_KEY", ""),
+        default_timezone=current_app.config.get("DASHBOARD_TIMEZONE", "UTC"),
     )
 
 
 @dashboard_bp.route("/device/<device_id>")
 @login_required
 def device_detail(device_id):
-    device = Device.query.filter_by(device_id=device_id).first_or_404()
-    summary = device_status_summary(device)
-    maps_key = current_app.config.get("GOOGLE_MAPS_API_KEY", "")
-    return render_template(
-        "dashboard.html",
-        devices=[summary],
-        selected_device=device_id,
-        maps_api_key=maps_key,
-    )
+    return redirect(url_for("dashboard.index", device=device_id))

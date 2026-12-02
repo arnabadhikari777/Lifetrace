@@ -16,7 +16,7 @@ class LocationRepository @Inject constructor(
     suspend fun count() = gpsRecordDao.count()
     suspend fun countUnsynced() = gpsRecordDao.countUnsynced()
     fun observeRecent(limit: Int = 100): Flow<List<GpsRecordEntity>> = gpsRecordDao.observeRecent(limit)
-    suspend fun getUnsynced(limit: Int = 200) = gpsRecordDao.getUnsynced(limit)
+    suspend fun getUnsynced(limit: Int = 200) =
+        gpsRecordDao.getUnsynced(limit, com.lifetrace.ai.core.constants.AppConstants.SYNC_MAX_FAIL_COUNT)
     suspend fun markSynced(ids: List<String>) = gpsRecordDao.markSynced(ids)
-    suspend fun getAll() = gpsRecordDao.getAll()
 }

@@ -19,7 +19,8 @@ data class SettingsUiState(
     val hasToken: Boolean = false,
     val pairing: Boolean = false,
     val message: String? = null,
-    val exportPath: String? = null
+    val exportPath: String? = null,
+    val exportShareUri: android.net.Uri? = null
 )
 
 @HiltViewModel
@@ -62,11 +63,16 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun clearShare() = _uiState.update { it.copy(exportShareUri = null) }
+
     fun exportData() {
         viewModelScope.launch {
             try {
                 val file = exportManager.exportToJson(getApplication())
-                _uiState.update { it.copy(exportPath = file.absolutePath) }
+                val uri = androidx.core.content.FileProvider.getUriForFile(
+                    getApplication(), getApplication<Application>().packageName + ".fileprovider", file
+                )
+                _uiState.update { it.copy(exportPath = file.absolutePath, exportShareUri = uri) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(message = "Export failed: ${e.message}") }
             }

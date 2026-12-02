@@ -19,6 +19,8 @@ def generate_device_token() -> str:
 
 def hash_token(raw_token: str, pepper: str | None = None) -> str:
     pepper = pepper or current_app.config.get("DEVICE_TOKEN_PEPPER", "")
+    if not pepper:
+        raise RuntimeError("DEVICE_TOKEN_PEPPER is not configured")
     return hmac.new(
         pepper.encode("utf-8"),
         raw_token.encode("utf-8"),
@@ -34,6 +36,7 @@ def require_device_auth(f):
         raw = request.headers.get("X-Device-Token") or request.headers.get("Authorization", "")
         if raw.lower().startswith("bearer "):
             raw = raw[7:].strip()
+        raw = raw.strip()
         if not raw:
             return jsonify({"error": "missing_device_token", "message": "Device token required"}), 401
 
@@ -42,7 +45,7 @@ def require_device_auth(f):
         if not token_row:
             return jsonify({"error": "invalid_device_token", "message": "Invalid or revoked token"}), 401
 
-        device = Device.query.get(token_row.device_id)
+        device = db.session.get(Device, token_row.device_id)
         if not device or device.status != "active":
             return jsonify({"error": "device_inactive", "message": "Device is inactive or revoked"}), 403
 

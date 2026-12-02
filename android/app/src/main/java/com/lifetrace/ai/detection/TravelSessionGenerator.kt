@@ -1,43 +1,17 @@
 package com.lifetrace.ai.detection
 
-import com.lifetrace.ai.data.local.entity.GpsRecordEntity
-import com.lifetrace.ai.data.local.entity.TravelSessionEntity
-import java.util.UUID
+import com.lifetrace.ai.domain.model.GpsPoint
+import com.lifetrace.ai.tracking.SessionSnapshot
+import com.lifetrace.ai.tracking.TrackingEngine
 
 object TravelSessionGenerator {
-    /**
-     * Groups a chronological list of GPS points into a travel session
-     * when movement is detected (not stationary).
-     */
-    fun generate(records: List<GpsRecordEntity>, now: Long = System.currentTimeMillis()): TravelSessionEntity? {
-        if (records.size < 2) return null
-        val movement = MovementDetector.classify(records)
-        if (movement == MovementType.STATIONARY) return null
-
-        val first = records.first()
-        val last = records.last()
-        var distance = 0.0
-        for (i in 1 until records.size) {
-            distance += StationaryDetector.haversineMeters(
-                records[i - 1].latitude, records[i - 1].longitude,
-                records[i].latitude, records[i].longitude
-            )
+    /** Replays fixes through the live engine and returns the final snapshot of each session. */
+    fun generateAll(points: List<GpsPoint>, idSeed: String = "batch"): List<SessionSnapshot> {
+        val engine = TrackingEngine(idSeed)
+        val latest = LinkedHashMap<String, SessionSnapshot>()
+        for (p in points) {
+            engine.onFix(p).sessionEvents.forEach { latest[it.session.sessionId] = it.session }
         }
-        return TravelSessionEntity(
-            sessionId = UUID.randomUUID().toString(),
-            startLatitude = first.latitude,
-            startLongitude = first.longitude,
-            endLatitude = last.latitude,
-            endLongitude = last.longitude,
-            startTime = first.gpsTimestamp,
-            endTime = last.gpsTimestamp,
-            durationSeconds = (last.gpsTimestamp - first.gpsTimestamp) / 1000,
-            distanceMeters = distance,
-            movementType = movement.name.lowercase(),
-            pointCount = records.size,
-            isComplete = true,
-            createdAt = now,
-            updatedAt = now
-        )
+        return latest.values.toList()
     }
 }

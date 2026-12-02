@@ -46,5 +46,18 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         if (state.exportPath != null) {
             Text("Exported to: ${state.exportPath}")
         }
+        val shareUri = state.exportShareUri
+        val context = androidx.compose.ui.platform.LocalContext.current
+        if (shareUri != null) {
+            LaunchedEffect(shareUri) {
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "application/json"
+                    putExtra(android.content.Intent.EXTRA_STREAM, shareUri)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(android.content.Intent.createChooser(send, "Share export").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                viewModel.clearShare()
+            }
+        }
     }
 }
