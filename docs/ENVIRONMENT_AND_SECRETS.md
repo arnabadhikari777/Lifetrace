@@ -11,6 +11,7 @@ Never commit real values. `.env` is git-ignored. No secret has a default in the 
 | `DATABASE_URL` | no | default `sqlite:///lifetrace.db` (in `backend/instance/`). Recommended: absolute path outside the code. |
 | `DASHBOARD_ADMIN_USERNAME` | no | default `admin` |
 | `DASHBOARD_ADMIN_PASSWORD_HASH` | no | argon2 hash (`flask --app wsgi hash-password`). If set, it is the source of truth for that user. Otherwise use `flask create-admin`. |
+| `SETUP_TOKEN` | no | Enables the one-time `/setup` page in production (16+ chars; entered on the form). Without it `/setup` answers 404 in production. The page also 404s once any owner exists or when `DASHBOARD_ADMIN_PASSWORD_HASH` is set. Remove the token after setup. |
 | `DASHBOARD_TIMEZONE` | no | IANA name; decides where a "day" begins on the dashboard. |
 | `SESSION_COOKIE_SECURE` | no (default true) | keep true on https. |
 | `GOOGLE_MAPS_API_KEY` | no | map only; restrict by referrer. |

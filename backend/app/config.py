@@ -6,7 +6,9 @@ Environment is chosen with APP_ENV (or the legacy FLASK_ENV):
   testing              - used by the test-suite (explicit overrides)
 """
 import os
+import re
 import secrets
+from collections.abc import Mapping
 
 from dotenv import load_dotenv
 
@@ -36,9 +38,55 @@ def _int(name: str, default: int) -> int:
         return default
 
 
-def resolve_env(explicit: str | None = None) -> str:
-    env = (explicit or os.environ.get("APP_ENV") or os.environ.get("FLASK_ENV") or "production").strip().lower()
-    return env if env in ("production", "development", "testing") else "production"
+_KNOWN_ENVS = ("production", "development", "testing")
+# Flask-style config keys: upper-case letters, digits and underscores, starting with a letter.
+_CONFIG_KEY = re.compile(r"^[A-Z][A-Z0-9_]*$")
+
+
+def load_overrides(source) -> dict:
+    """Turn whatever the caller passed to create_app() into a plain dict of overrides.
+
+    Accepted: None, any Mapping (kept exactly as given, as before), or a Flask-style
+    config object - a class (inherited attributes included), an instance or a module.
+    From an object only UPPER_CASE attributes are read (same rule as Flask's
+    ``config.from_object``); lower-case, private and dunder attributes are ignored.
+    Anything else (a string, a list, a number ...) is rejected instead of being guessed at.
+    """
+    if source is None:
+        return {}
+    if isinstance(source, Mapping):
+        return dict(source)
+    if isinstance(source, (str, bytes, bytearray, int, float, list, tuple, set, frozenset)):
+        raise TypeError(
+            "config_overrides must be a dict or a config class/object with UPPER_CASE attributes, "
+            f"not {type(source).__name__}"
+        )
+    values = {}
+    for name in dir(source):
+        if not _CONFIG_KEY.match(name):
+            continue
+        try:
+            values[name] = getattr(source, name)
+        except AttributeError:      # e.g. a property that needs an instance
+            continue
+    return values
+
+
+def resolve_env(explicit: str | None = None, overrides: Mapping | None = None) -> str:
+    """Pick production / development / testing. Anything unknown fails closed to production.
+
+    Test-mode shortcut: code that builds the app with ``TESTING = True`` in its overrides (the
+    standard Flask convention, e.g. ``create_app(TestConfig)``) gets the testing environment, so
+    it need not repeat ``env="testing"``. This can only be requested by the code that calls
+    create_app() - never by an environment variable - and it never overrides an explicit
+    ``env=`` argument, nor an APP_ENV / FLASK_ENV that says production (or anything unrecognised),
+    so a production deployment keeps its strict secret validation.
+    """
+    requested = (explicit or os.environ.get("APP_ENV") or os.environ.get("FLASK_ENV") or "").strip().lower()
+    if (not explicit and overrides is not None and overrides.get("TESTING") is True
+            and requested in ("", "development", "testing")):
+        return "testing"
+    return requested if requested in _KNOWN_ENVS else "production"
 
 
 def build_config(env: str) -> dict:
@@ -64,6 +112,8 @@ def build_config(env: str) -> dict:
         "DASHBOARD_ADMIN_USERNAME": os.environ.get("DASHBOARD_ADMIN_USERNAME", "admin"),
         "DASHBOARD_ADMIN_PASSWORD_HASH": os.environ.get("DASHBOARD_ADMIN_PASSWORD_HASH", ""),
         "DASHBOARD_TIMEZONE": os.environ.get("DASHBOARD_TIMEZONE", "UTC"),
+        # One-time /setup page: in production it only exists when this token (min 16 chars) is set.
+        "SETUP_TOKEN": os.environ.get("SETUP_TOKEN", ""),
         "AI_PRIMARY_PROVIDER": os.environ.get("AI_PRIMARY_PROVIDER", "gemini"),
         "AI_FAILOVER_PROVIDER": os.environ.get("AI_FAILOVER_PROVIDER", "openai"),
         "GEMINI_API_KEY": os.environ.get("GEMINI_API_KEY", ""),

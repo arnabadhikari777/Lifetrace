@@ -3,7 +3,7 @@
 URL: `https://YOURUSERNAME.pythonanywhere.com/` (redirects to `/login`). Single owner, no registration.
 
 ## Log in
-Create the owner once on the server: `flask --app wsgi create-admin` (see deployment guide). Sessions last 12 h; **Logout** is a button (POST, CSRF-protected).
+Create the owner once on the server: `flask --app wsgi create-admin` (see deployment guide). Alternatively set `SETUP_TOKEN` in `.env` and open `/setup` once (CSRF-protected, rate-limited, 12+ character password; it 404s as soon as an owner exists). Sessions last 12 h; **Logout** is a button (POST, CSRF-protected).
 10 wrong passwords in 15 minutes from one address are blocked temporarily.
 
 ## Device cards

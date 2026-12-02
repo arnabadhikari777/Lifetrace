@@ -7,7 +7,7 @@ from sqlalchemy import event
 from sqlalchemy.engine import Engine
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from app.config import build_config, resolve_env, validate_config
+from app.config import build_config, load_overrides, resolve_env, validate_config
 from app.extensions import db, migrate, limiter
 
 csrf = CSRFProtect()
@@ -22,14 +22,19 @@ def _sqlite_pragmas(dbapi_connection, _record):
         cur.close()
 
 
-def create_app(config_overrides: dict | None = None, env: str | None = None) -> Flask:
+def create_app(config_overrides: "dict | type | object | None" = None, env: str | None = None) -> Flask:
     """
     Build the app.  Production (default) refuses to start without real secrets.
     Tests pass env="testing" plus explicit overrides.
+
+    ``config_overrides`` may be a dict or a Flask-style config class/object (only its UPPER_CASE
+    attributes are used). Code that sets ``TESTING = True`` there gets the testing environment
+    (see config.resolve_env); every other caller is validated exactly as before.
     """
-    resolved = resolve_env(env)
+    overrides = load_overrides(config_overrides)
+    resolved = resolve_env(env, overrides)
     cfg = build_config(resolved)
-    cfg.update(config_overrides or {})
+    cfg.update(overrides)
     if resolved != "testing":
         validate_config(cfg)
 

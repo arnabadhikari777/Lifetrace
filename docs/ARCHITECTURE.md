@@ -38,3 +38,4 @@ FusedLocationProvider
 * Debug-signed APK only; no release signing, no Play Store packaging.
 * SQLite on one free web worker is fine for one phone; not designed for many users.
 * Account recovery is manual (run `create-admin` again on the server).
+* `/setup` is a guarded one-time page (no owner yet, not env-defined, `SETUP_TOKEN` required in production); there is no registration.
